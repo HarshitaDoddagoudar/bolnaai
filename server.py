@@ -23,11 +23,38 @@ TRANSCRIPTS_DIR = REPO_ROOT / "testing" / "transcripts"
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 TRANSCRIPTS_DIR.mkdir(parents=True, exist_ok=True)
 
-# Bolna Credentials
-BOLNA_API_KEY = "bn-9674e02f46e944719a2f1986a7120300"
-BOLNA_AGENT_ID = "77903ab3-a9e5-4756-904b-345fdf96f785"
-VERIFIED_PHONE = "+917357527386"
-PORT = 3000
+# Load environment variables from .env
+def load_env():
+    env_file = REPO_ROOT / ".env"
+    if not env_file.exists():
+        return
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(env_file)
+        return
+    except ImportError:
+        pass
+    try:
+        with open(env_file, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip("'\"")
+                if k and k not in os.environ:
+                    os.environ[k] = v
+    except Exception as e:
+        print(f"[Warning] Could not load .env file: {e}")
+
+load_env()
+
+# Bolna Credentials (loaded securely from environment)
+BOLNA_API_KEY = os.environ.get("BOLNA_API_KEY", "")
+BOLNA_AGENT_ID = os.environ.get("BOLNA_AGENT_ID", "77903ab3-a9e5-4756-904b-345fdf96f785")
+VERIFIED_PHONE = os.environ.get("VERIFIED_PHONE", "+917357527386")
+PORT = int(os.environ.get("PORT", "3000"))
 
 # Import rubric evaluator
 sys.path.insert(0, str(REPO_ROOT))
@@ -77,6 +104,12 @@ class SmartCrisisHandler(BaseHTTPRequestHandler):
             execution_id = query.get("id", [""])[0]
             if not execution_id:
                 self.send_json({"error": "Missing execution id parameter"}, status=400)
+                return
+
+            if not BOLNA_API_KEY:
+                self.send_json({
+                    "error": "BOLNA_API_KEY is not configured. Please set BOLNA_API_KEY in the .env file."
+                }, status=500)
                 return
 
             try:
@@ -201,6 +234,13 @@ class SmartCrisisHandler(BaseHTTPRequestHandler):
         if path == "/api/trigger-call":
             agent_id = req_data.get("agent_id") or BOLNA_AGENT_ID
             recipient = req_data.get("recipient_phone_number") or VERIFIED_PHONE
+            api_key = req_data.get("api_key") or BOLNA_API_KEY
+
+            if not api_key:
+                self.send_json({
+                    "error": "BOLNA_API_KEY is not configured. Please add your Bolna API key to the .env file."
+                }, status=500)
+                return
 
             print(f"[*] Triggering live Bolna call to {recipient} with agent {agent_id}...")
             try:
@@ -213,7 +253,7 @@ class SmartCrisisHandler(BaseHTTPRequestHandler):
                     "https://api.bolna.ai/call",
                     data=payload,
                     headers={
-                        "Authorization": f"Bearer {BOLNA_API_KEY}",
+                        "Authorization": f"Bearer {api_key}",
                         "Content-Type": "application/json"
                     }
                 )
@@ -247,11 +287,13 @@ class SmartCrisisHandler(BaseHTTPRequestHandler):
 def run_server():
     server_address = ("127.0.0.1", PORT)
     httpd = HTTPServer(server_address, SmartCrisisHandler)
+    masked_key = f"{BOLNA_API_KEY[:7]}...{BOLNA_API_KEY[-4:]}" if len(BOLNA_API_KEY) > 12 else ("[CONFIGURED]" if BOLNA_API_KEY else "[NOT SET - add to .env]")
     print("\n" + "=" * 60)
     print("🔥 SMART CRISIS DASHBOARD & BOLNA VOICE BRIDGE IS LIVE")
     print(f"👉 Open in browser: http://localhost:{PORT}")
     print(f"📞 Verified Mobile: {VERIFIED_PHONE}")
     print(f"🤖 Connected Agent: {BOLNA_AGENT_ID}")
+    print(f"🔑 Bolna API Key:   {masked_key}")
     print("=" * 60 + "\n")
     try:
         httpd.serve_forever()

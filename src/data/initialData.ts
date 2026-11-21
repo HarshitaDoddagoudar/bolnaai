@@ -240,8 +240,8 @@ export const INITIAL_IMPROVEMENTS: ImprovementItem[] = [
 ];
 
 export const DEFAULT_BOLNA_CONFIG: BolnaConfig = {
-  apiKey: 'bn-9674e02f46e944719a2f1986a7120300',
-  agentId: '77903ab3-a9e5-4756-904b-345fdf96f785',
+  apiKey: import.meta.env.VITE_BOLNA_API_KEY || '',
+  agentId: import.meta.env.VITE_BOLNA_AGENT_ID || '77903ab3-a9e5-4756-904b-345fdf96f785',
   apiBaseUrl: 'https://api.bolna.ai',
   webhookUrl: 'http://localhost:3000/api/webhook',
   isConnected: true,

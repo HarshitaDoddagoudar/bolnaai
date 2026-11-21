@@ -20,6 +20,33 @@ RUBRIC_FILE = REPO_ROOT / "evaluation" / "evaluation-rubric.md"
 OUTPUT_FORMAT_FILE = REPO_ROOT / "evaluation" / "output-format.md"
 REPORTS_DIR = REPO_ROOT / "testing" / "reports"
 
+# Load environment variables from .env
+def load_env():
+    env_file = REPO_ROOT / ".env"
+    if not env_file.exists():
+        return
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(env_file)
+        return
+    except ImportError:
+        pass
+    try:
+        with open(env_file, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip("'\"")
+                if k and k not in os.environ:
+                    os.environ[k] = v
+    except Exception:
+        pass
+
+load_env()
+
 RUBRIC_CRITERIA = [
     {"name": "Simulation disclosure", "max_score": 10},
     {"name": "Information gathering", "max_score": 20},
